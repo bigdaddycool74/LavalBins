@@ -4,6 +4,7 @@ struct VerificationBannerView: View {
     let status: VerificationStatus
     let zone: Int
     let onVerifyInApp: () -> Void
+    let onDismiss: () -> Void
 
     private var isWarning: Bool {
         status.needsWarningBanner
@@ -53,7 +54,19 @@ struct VerificationBannerView: View {
                 .padding(.top, 2)
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 4)
+
+            Button {
+                onDismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(6)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss verification banner")
         }
         .padding(14)
         .background(tintColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))

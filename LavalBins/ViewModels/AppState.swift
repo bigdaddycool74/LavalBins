@@ -8,6 +8,9 @@ final class AppState: ObservableObject {
     @Published var simulation = SimulationState()
     @Published var isVerifying = false
     @Published var statusToast: String?
+    @Published private(set) var dismissedBannerKeys: [String: String]
+
+    private static let dismissedBannersDefaultsKey = "lavalbins.dismissedVerificationBannerKeys"
 
     let scheduleEngine: ScheduleEngine
     private let store: SharedStore
@@ -28,6 +31,28 @@ final class AppState: ObservableObject {
         self.zoneResolver = zoneResolver
         self.notificationManager = notificationManager
         self.snapshot = store.loadSnapshot()
+        self.dismissedBannerKeys = (UserDefaults.standard.dictionary(forKey: Self.dismissedBannersDefaultsKey) as? [String: String]) ?? [:]
+    }
+
+    func shouldShowVerificationBanner(for address: SavedAddress) -> Bool {
+        guard address.verificationStatus.showsBanner else { return false }
+        return dismissedBannerKeys[address.id.uuidString] != address.verificationStatus.dismissalKey
+    }
+
+    func dismissVerificationBanner(for address: SavedAddress) {
+        dismissedBannerKeys[address.id.uuidString] = address.verificationStatus.dismissalKey
+        UserDefaults.standard.set(dismissedBannerKeys, forKey: Self.dismissedBannersDefaultsKey)
+    }
+
+    private func clearDismissedBanner(for addressID: UUID) {
+        if dismissedBannerKeys.removeValue(forKey: addressID.uuidString) != nil {
+            UserDefaults.standard.set(dismissedBannerKeys, forKey: Self.dismissedBannersDefaultsKey)
+        }
+    }
+
+    private func clearAllDismissedBanners() {
+        dismissedBannerKeys = [:]
+        UserDefaults.standard.removeObject(forKey: Self.dismissedBannersDefaultsKey)
     }
 
     var isSimulationActive: Bool {
@@ -130,6 +155,7 @@ final class AppState: ObservableObject {
             snapshot.activeAddressID = updated.id
         }
 
+        clearDismissedBanner(for: updated.id)
         persistAndReloadWidgets()
         Task {
             await notificationManager.rescheduleMondayReminders(for: activeAddress, settings: snapshot.reminder)
@@ -173,6 +199,7 @@ final class AppState: ObservableObject {
             snapshot.addresses[idx].lastVerifiedAt = date
             snapshot.addresses[idx].verificationStatus = .confirmed(date)
             confirmedZone = snapshot.addresses[idx].zone
+            clearDismissedBanner(for: targetID)
             persistAndReloadWidgets()
         } else {
             confirmedZone = zone ?? activeAddress.zone
@@ -197,6 +224,9 @@ final class AppState: ObservableObject {
         if let idx = snapshot.addresses.firstIndex(where: { $0.id == target.id }) {
             snapshot.addresses[idx].lastVerifiedAt = checkedAt
             snapshot.addresses[idx].verificationStatus = result
+            if result.needsWarningBanner {
+                clearDismissedBanner(for: target.id)
+            }
             persistAndReloadWidgets()
         }
     }
@@ -208,6 +238,7 @@ final class AppState: ObservableObject {
 
     func resetToZone13Defaults() {
         simulation = SimulationState()
+        clearAllDismissedBanners()
         snapshot = store.resetToDefaults()
         WidgetCenter.shared.reloadAllTimelines()
         Task {

@@ -26,10 +26,19 @@ struct HomeView: View {
                     )
                 }
 
-                if address.verificationStatus.showsBanner {
-                    VerificationBannerView(status: address.verificationStatus, zone: address.zone) {
-                        showingVerifySheet = true
-                    }
+                if appState.shouldShowVerificationBanner(for: address) {
+                    VerificationBannerView(
+                        status: address.verificationStatus,
+                        zone: address.zone,
+                        onVerifyInApp: {
+                            showingVerifySheet = true
+                        },
+                        onDismiss: {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                appState.dismissVerificationBanner(for: address)
+                            }
+                        }
+                    )
                 }
 
                 heroCard(address: address, nextTuesday: nextTuesday, theme: theme)

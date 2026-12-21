@@ -110,6 +110,8 @@ struct SettingsView: View {
                             Text(address.displayAddress)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                                .lineLimit(nil)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
 
                         Spacer()

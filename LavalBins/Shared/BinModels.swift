@@ -230,6 +230,20 @@ enum VerificationStatus: Codable, Equatable {
         needsWarningBanner || showsInfoBanner
     }
 
+    /// Deterministic key used to persist banner dismissal per address and exact status.
+    var dismissalKey: String {
+        switch self {
+        case .neverChecked:
+            return "neverChecked"
+        case .confirmed(let date):
+            return "confirmed:\(Int(date.timeIntervalSince1970))"
+        case .unverifiedDynamic(let date, _):
+            return "unverifiedDynamic:\(Int(date.timeIntervalSince1970))"
+        case .failed(let date, let reason):
+            return "failed:\(Int(date.timeIntervalSince1970)):\(reason)"
+        }
+    }
+
     var detailMessage: String? {
         switch self {
         case .neverChecked:
