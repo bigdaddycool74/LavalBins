@@ -148,8 +148,38 @@ jobs:
           ls -laR vps-deploy
           cat vps-deploy/repo.json
 
+      - name: Upload vps-deploy artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vps-deploy
+          path: vps-deploy
+          retention-days: 7
+
+  deploy-vps:
+    needs: build-ipa
+    runs-on: ubuntu-latest
+    env:
+      REPO_SECRET_PATH: ${{ secrets.REPO_SECRET_PATH }}
+
+    steps:
+      - name: Download vps-deploy artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: vps-deploy
+          path: vps-deploy
+
+      - name: Normalize REPO_SECRET_PATH
+        run: |
+          CLEAN_SECRET_PATH="${REPO_SECRET_PATH#/opt/flarestore-repo/}"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH#/}"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH%/}"
+          if [ -z "$CLEAN_SECRET_PATH" ]; then
+            echo "ERROR: REPO_SECRET_PATH secret is empty or invalid"
+            exit 1
+          fi
+          echo "CLEAN_SECRET_PATH=${CLEAN_SECRET_PATH}" >> "$GITHUB_ENV"
+
       - name: Deploy to FlareStore VPS
-        if: env.CLEAN_SECRET_PATH != ''
         uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
