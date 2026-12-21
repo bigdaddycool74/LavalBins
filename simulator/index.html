@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LavalBins — Laptop Simulator (Zone 13)</title>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --panel: #ffffff;
+      --panel-alt: #f5f7fa;
+      --text: #111827;
+      --muted: #5b6574;
+      --border: #dce2ea;
+      --accent: #247dc7;
+      --badge: #f59e1f;
+      --hero-start: #21334d;
+      --hero-end: #1f70a8;
+      --phone-bg: #f2f2f7;
+      --card-bg: #ffffff;
+      --shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
+    }
+
+    body[data-resolved-scheme="dark"] {
+      --bg: #0b1118;
+      --panel: #141c26;
+      --panel-alt: #1b2532;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #263242;
+      --phone-bg: #000000;
+      --card-bg: #1c1c1e;
+      --shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--hero-start), var(--hero-end));
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(147, 51, 234, 0.14);
+      color: #a855f7;
+      border: 1px solid rgba(168, 85, 247, 0.3);
+    }
+
+    .layout {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1040px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row.wrap { flex-wrap: wrap; }
+    input[type="date"], input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.14s ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active, button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    button.danger {
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .theme-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      text-align: left;
+    }
+    .swatches {
+      display: flex;
+      gap: 3px;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .addr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .addr-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      cursor: pointer;
+    }
+    .addr-item.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent) inset;
+    }
+    .addr-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .addr-meta strong {
+      display: block;
+      font-size: 13px;
+    }
+    .addr-meta small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zone-pill {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--badge);
+      color: #141e2b;
+      white-space: nowrap;
+    }
+
+    /* Stage */
+    .stage {
+      display: grid;
+      grid-template-columns: 375px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 1280px) {
+      .stage { grid-template-columns: 1fr; }
+    }
+
+    .phone-frame {
+      width: 375px;
+      max-width: 100%;
+      margin: 0 auto;
+      border-radius: 44px;
+      border: 10px solid #181c22;
+      background: var(--phone-bg);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .phone-notch {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text);
+      position: relative;
+    }
+    .phone-notch::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      top: 6px;
+      width: 96px;
+      height: 18px;
+      border-radius: 12px;
+      background: #0d1014;
+    }
+    .phone-body {
+      padding: 12px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 640px;
+    }
+    .app-title {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .sim-banner {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(147, 51, 234, 0.14);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .verifier-banner {
+      padding: 11px 12px;
+      border-radius: 14px;
+      font-size: 12px;
+      border: 1px solid;
+    }
+    .verifier-banner.mismatch {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    .verifier-banner.error {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .verifier-banner strong { display: block; margin-bottom: 2px; }
+    .verifier-banner small { color: var(--muted); display: block; }
+
+    .hero-card {
+      padding: 16px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, var(--hero-start), var(--hero-end));
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: start;
+      gap: 10px;
+    }
+    .hero-top small {
+      opacity: 0.78;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .hero-addr {
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .hero-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.2);
+      margin: 12px 0;
+    }
+    .hero-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .bin-circle {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      flex-shrink: 0;
+      font-size: 22px;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+    }
+    .bin-circle.sm { width: 38px; height: 38px; font-size: 16px; }
+    .hero-main h3 {
+      margin: 2px 0;
+      font-size: 18px;
+      line-height: 1.15;
+    }
+    .hero-meta {
+      font-size: 12px;
+      opacity: 0.92;
+    }
+    .hero-foot {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      opacity: 0.85;
+      gap: 8px;
+    }
+
+    .ios-card {
+      background: var(--card-bg);
+      border-radius: 15px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ios-card .info { flex: 1; min-width: 0; }
+    .ios-card .kicker { font-size: 10px; font-weight: 700; color: var(--muted); }
+    .ios-card .title { font-size: 14px; font-weight: 700; }
+    .ios-card .sub { font-size: 12px; color: var(--muted); }
+    .countdown-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* Right column: Widgets, Icon, Table */
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .widgets-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .widget-frame {
+      border-radius: 24px;
+      background: linear-gradient(135deg, var(--hero-start), var(--hero-end));
+      color: #fff;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .widget-small {
+      width: 170px;
+      height: 170px;
+    }
+    .widget-medium {
+      width: 344px;
+      max-width: 100%;
+      height: 170px;
+      flex-direction: row;
+      gap: 14px;
+      align-items: stretch;
+    }
+    .widget-divider {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+    .widget-label {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.78;
+      letter-spacing: 0.04em;
+    }
+    .widget-countdown {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--badge);
+    }
+
+    .icon-preview-box {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .ios-app-icon {
+      width: 78px;
+      height: 78px;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      flex-shrink: 0;
+      background: #1f70a8;
+    }
+    .ios-app-icon img, .ios-app-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #111827;
+      color: #fff;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body data-resolved-scheme="light">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot">13</div>
+      <div>
+        <h1>LavalBins — Laptop Simulator</h1>
+        <span>Standalone offline QA harness • Matches iOS ScheduleEngine &amp; ZoneResolver</span>
+      </div>
+    </div>
+    <div class="row">
+      <span class="pill">SIMULATION MODE • Zone 13 Rules</span>
+      <button id="resetAllBtn">Reset to Default</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="controls">
+      <section class="panel">
+        <h2>Date &amp; Quick Jumps</h2>
+        <div class="row" style="margin-bottom: 8px;">
+          <input type="date" id="datePicker" value="2026-12-21" />
+          <button id="todayBtn" title="Jump to today">Today</button>
+        </div>
+        <div class="row wrap">
+          <button data-jump-date="2026-12-21">Dec 21</button>
+          <button data-jump-date="2026-12-22">Dec 22</button>
+          <button data-jump-date="2026-12-29">Dec 29</button>
+          <button data-jump-date="2027-01-04">Jan 4</button>
+          <button data-jump-date="2027-01-11">Jan 11</button>
+          <button data-jump-delta="7">+7d</button>
+          <button data-jump-delta="14">+14d</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Appearance &amp; Theme</h2>
+        <div class="seg" id="appearanceSeg">
+          <button data-appearance="system" class="active">System</button>
+          <button data-appearance="light">Light</button>
+          <button data-appearance="dark">Dark</button>
+        </div>
+        <div class="theme-grid" id="themeGrid"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Verifier State (Never Flips Bin Logic)</h2>
+        <div class="seg" id="verifierSeg">
+          <button data-verifier="verified" class="active">Verified</button>
+          <button data-verifier="mismatch">Mismatch</button>
+          <button data-verifier="error">Error</button>
+        </div>
+        <p id="verifierNote" style="font-size:11px;color:var(--muted);margin:8px 0 0;"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Multi-Address &amp; ZoneResolver</h2>
+        <div class="addr-list" id="addressList"></div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div class="row">
+            <input type="text" id="newLabel" placeholder="Label (e.g., Duplex)" />
+            <input type="number" id="newZone" min="1" max="99" value="13" style="width:76px;" title="Zone (1-99)" />
+          </div>
+          <input type="text" id="newStreet" placeholder="Street address" />
+          <div class="row">
+            <input type="text" id="newPostal" placeholder="Postal (e.g., H7V 1X2)" />
+            <button id="resolveBtn" style="white-space:nowrap;">Resolve Zone</button>
+          </div>
+          <div class="row">
+            <button id="addAddrBtn" class="primary" style="flex:1;">Add &amp; Select</button>
+            <button id="copyAddrBtn">Copy</button>
+          </div>
+          <small id="resolverHint" style="font-size:11px;color:var(--muted);"></small>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="phone-frame" aria-label="iOS App Preview">
+        <div class="phone-notch">
+          <span>9:41</span>
+          <span>5G 100%</span>
+        </div>
+        <div class="phone-body">
+          <h2 class="app-title">LavalBins</h2>
+          <div class="sim-banner">
+            <span><strong>Simulation Active</strong> • <span id="simClockText"></span></span>
+            <span style="font-weight:700;color:#a855f7;">QA</span>
+          </div>
+          <div id="phoneVerifierBanner"></div>
+          <div class="hero-card" id="heroCard"></div>
+          <div id="upcomingCards" style="display:flex;flex-direction:column;gap:10px;"></div>
+          <div class="row" style="margin-top:auto;">
+            <button id="phoneCopyBtn" style="flex:1;padding:10px;">Copy Address</button>
+            <a id="lavalLinkBtn" href="https://www.laval.ca/recherche-par-adresse/" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;background:var(--accent);color:#fff;padding:10px;border-radius:10px;font-size:12px;font-weight:700;">Open laval.ca</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="side-stack">
+        <section class="panel">
+          <h2>WidgetKit Frames (systemSmall &amp; systemMedium)</h2>
+          <div class="widgets-row">
+            <div class="widget-frame widget-small" id="widgetSmall"></div>
+            <div class="widget-frame widget-medium" id="widgetMedium"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>iOS Home Screen Icon Preview</h2>
+          <div class="icon-preview-box">
+            <div class="ios-app-icon" id="iconHost">
+              <img id="appIconImg" src="../LavalBins/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="LavalBins App Icon" />
+            </div>
+            <div>
+              <strong style="display:block;font-size:14px;">LavalBins</strong>
+              <small id="iconSourceLabel" style="color:var(--muted);display:block;">Loaded from ../LavalBins/Assets.xcassets/AppIcon.appiconset/AppIcon.png</small>
+              <small style="color:var(--muted);display:block;margin-top:2px;">Bundle ID: <code>com.bigdaddycool74.LavalBins</code></small>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Upcoming 6-Week Schedule Verification</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Collection</th>
+                <th>Countdown</th>
+                <th>Rule</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleTableBody"></tbody>
+          </table>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const THEMES = {
+      lavalSlate: {
+        id: "lavalSlate",
+        name: "Laval Slate",
+        accent: "#247dc7",
+        badge: "#f59e1f",
+        heroStart: "#21334d",
+        heroEnd: "#1f70a8"
+      },
+      civicBlue: {
+        id: "civicBlue",
+        name: "Civic Blue",
+        accent: "#0a70d9",
+        badge: "#fab326",
+        heroStart: "#0d4d9e",
+        heroEnd: "#1a8cd1"
+      },
+      nordicFrost: {
+        id: "nordicFrost",
+        name: "Nordic Frost",
+        accent: "#219eb8",
+        badge: "#eb942e",
+        heroStart: "#1a5775",
+        heroEnd: "#2e8fa8"
+      },
+      compostForest: {
+        id: "compostForest",
+        name: "Compost Forest",
+        accent: "#2e8f5c",
+        badge: "#e09929",
+        heroStart: "#1c4d38",
+        heroEnd: "#338057"
+      }
+    };
+
+    const ZONE_13_ANCHORS = {
+      "2026-12-22": "trash",
+      "2026-12-29": "recycling",
+      "2027-01-04": "recycling",
+      "2027-01-11": "trash",
+      "2027-01-18": "recycling",
+      "2027-01-25": "trash"
+    };
+
+    const KNOWN_FSA_ZONES = { H7V: 13, H7W: 13, H7T: 13, H7S: 13 };
+
+    const BIN_META = {
+      trash: { short: "Déchets", french: "Collecte des déchets", sub: "Trash • Black / Charcoal Bin", icon: "🗑", color: "#2e3642" },
+      recycling: { short: "Récupération", french: "Collecte de la récupération", sub: "Recycling • Blue Bin", icon: "♻️", colorKey: "accent" },
+      organics: { short: "Organics", french: "Collecte des matières organiques", sub: "Compost • Brown Bin", icon: "🌿", color: "#755233" },
+      bulky: { short: "Encombrants", french: "Encombrants (2027)", sub: "Reservation via Mon Dossier", icon: "🛋", colorKey: "badge" }
+    };
+
+    const state = {
+      dateStr: "2026-12-21",
+      appearance: "system",
+      themeId: "lavalSlate",
+      verifier: "verified",
+      addresses: [
+        { id: "home", label: "Home", street: "1234 Boulevard du Souvenir", postal: "H7V 1X2", zone: 13 },
+        { id: "duplex", label: "Duplex", street: "550 Boulevard Samson", postal: "H7W 2J4", zone: 13 }
+      ],
+      activeAddressId: "home"
+    };
+
+    function parseLocalDate(ymd) {
+      const [y, m, d] = ymd.split("-").map(Number);
+      return new Date(y, m - 1, d, 12, 0, 0);
+    }
+
+    function toYMD(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(date, days) {
+      const copy = new Date(date.getTime());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function dayDiff(fromDate, toDate) {
+      const a = Date.UTC(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate());
+      const b = Date.UTC(toDate.getFullYear(), toDate.getMonth(), toDate.getDate());
+      return Math.round((b - a) / 86400000);
+    }
+
+    function tuesdayBinType(date, zone) {
+      const key = toYMD(date);
+      if (zone === 13 && ZONE_13_ANCHORS[key]) {
+        return { type: ZONE_13_ANCHORS[key], rule: "Explicit Anchor" };
+      }
+      const anchor2027 = new Date(2027, 0, 4, 12, 0, 0);
+      const diff = dayDiff(anchor2027, date);
+      if (diff >= 0) {
+        const weekIdx = Math.floor(diff / 7);
+        return { type: (weekIdx % 2 === 0) ? "recycling" : "trash", rule: "14-day (Jan 4, '27)" };
+      }
+      const dec22 = new Date(2026, 11, 22, 12, 0, 0);
+      const decDiff = dayDiff(dec22, date);
+      const w = Math.floor(decDiff / 7);
+      const parity = ((w % 2) + 2) % 2;
+      return { type: parity === 0 ? "trash" : "recycling", rule: "Dec 2026 Cadence" };
+    }
+
+    function nextWeekday(weekday, onOrAfter) {
+      const delta = (weekday - onOrAfter.getDay() + 7) % 7;
+      return addDays(onOrAfter, delta);
+    }
+
+    function countdownText(target, from) {
+      const d = dayDiff(from, target);
+      if (d < 0) return "Past";
+      if (d === 0) return "Today";
+      if (d === 1) return "Tomorrow";
+      return `In ${d} days`;
+    }
+
+    function fmtLong(d) {
+      return d.toLocaleDateString("en-CA", { weekday: "long", month: "short", day: "numeric" });
+    }
+    function fmtShort(d) {
+      return d.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function resolveZone(street, postal) {
+      const norm = postal.toUpperCase().replace(/\s+/g, "");
+      if (norm.length >= 3 && KNOWN_FSA_ZONES[norm.slice(0, 3)]) {
+        return { zone: KNOWN_FSA_ZONES[norm.slice(0, 3)], note: `Mapped postal area ${norm.slice(0, 3)} to Zone ${KNOWN_FSA_ZONES[norm.slice(0, 3)]}.` };
+      }
+      const lower = street.toLowerCase();
+      if (lower.includes("souvenir") || lower.includes("chomedey") || lower.includes("samson")) {
+        return { zone: 13, note: "Matched local Laval hint to Zone 13." };
+      }
+      return { zone: 13, note: "Offline fallback applied: Zone 13. Confirm on laval.ca if needed." };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    function applyThemeAndAppearance() {
+      const theme = THEMES[state.themeId];
+      const root = document.documentElement;
+      root.style.setProperty("--accent", theme.accent);
+      root.style.setProperty("--badge", theme.badge);
+      root.style.setProperty("--hero-start", theme.heroStart);
+      root.style.setProperty("--hero-end", theme.heroEnd);
+
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const resolved = state.appearance === "system" ? (prefersDark ? "dark" : "light") : state.appearance;
+      document.body.setAttribute("data-resolved-scheme", resolved);
+    }
+
+    function binColor(type, theme) {
+      const meta = BIN_META[type];
+      if (meta.colorKey === "accent") return theme.accent;
+      if (meta.colorKey === "badge") return theme.badge;
+      return meta.color;
+    }
+
+    function getActiveAddress() {
+      return state.addresses.find(a => a.id === state.activeAddressId) || state.addresses[0];
+    }
+
+    function renderThemeButtons() {
+      const grid = document.getElementById("themeGrid");
+      grid.innerHTML = "";
+      Object.values(THEMES).forEach(t => {
+        const btn = document.createElement("button");
+        btn.className = "theme-btn" + (state.themeId === t.id ? " active" : "");
+        btn.innerHTML = `<span class="swatches">
+          <span class="swatch" style="background:${t.heroStart}"></span>
+          <span class="swatch" style="background:${t.accent}"></span>
+          <span class="swatch" style="background:${t.badge}"></span>
+        </span><span>${t.name}</span>`;
+        btn.onclick = () => { state.themeId = t.id; render(); };
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderAddressList() {
+      const list = document.getElementById("addressList");
+      list.innerHTML = "";
+      state.addresses.forEach(addr => {
+        const div = document.createElement("div");
+        div.className = "addr-item" + (addr.id === state.activeAddressId ? " selected" : "");
+        div.innerHTML = `
+          <div class="addr-meta">
+            <strong>${addr.label}</strong>
+            <small>${addr.street}${addr.postal ? ", " + addr.postal : ""}</small>
+          </div>
+          <span class="zone-pill">Z${addr.zone}</span>
+          ${state.addresses.length > 1 ? `<button class="danger" data-del="${addr.id}" title="Delete">✕</button>` : ""}
+        `;
+        div.onclick = (e) => {
+          if (e.target.dataset.del) {
+            state.addresses = state.addresses.filter(a => a.id !== e.target.dataset.del);
+            if (!state.addresses.some(a => a.id === state.activeAddressId)) {
+              state.activeAddressId = state.addresses[0].id;
+            }
+          } else {
+            state.activeAddressId = addr.id;
+          }
+          render();
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function render() {
+      applyThemeAndAppearance();
+      renderThemeButtons();
+      renderAddressList();
+
+      document.getElementById("datePicker").value = state.dateStr;
+      document.querySelectorAll("#appearanceSeg button").forEach(b => b.classList.toggle("active", b.dataset.appearance === state.appearance));
+      document.querySelectorAll("#verifierSeg button").forEach(b => b.classList.toggle("active", b.dataset.verifier === state.verifier));
+
+      const theme = THEMES[state.themeId];
+      const addr = getActiveAddress();
+      const now = parseLocalDate(state.dateStr);
+      const nextTue = nextWeekday(2, now);
+      const folTue = addDays(nextTue, 7);
+      const nextThu = nextWeekday(4, now);
+
+      const nextInfo = tuesdayBinType(nextTue, addr.zone);
+      const folInfo = tuesdayBinType(folTue, addr.zone);
+      const nextMeta = BIN_META[nextInfo.type];
+      const folMeta = BIN_META[folInfo.type];
+      const orgMeta = BIN_META.organics;
+      const bulkyMeta = BIN_META.bulky;
+
+      document.getElementById("simClockText").textContent = fmtShort(now);
+
+      const vBanner = document.getElementById("phoneVerifierBanner");
+      const vNote = document.getElementById("verifierNote");
+      if (state.verifier === "verified") {
+        vBanner.innerHTML = "";
+        vNote.textContent = "Remote check matches local Zone " + addr.zone + " schedule.";
+      } else if (state.verifier === "mismatch") {
+        vBanner.innerHTML = `<div class="verifier-banner mismatch"><strong>Verify on laval.ca</strong><small>Remote schedule differs from Zone ${addr.zone}. Local bin logic was NOT overwritten.</small></div>`;
+        vNote.textContent = "Shows warning banner; preserves local Zone " + addr.zone + " bin rotation.";
+      } else {
+        vBanner.innerHTML = `<div class="verifier-banner error"><strong>Offline / Fetch Error</strong><small>Could not reach laval.ca. Keeping local Zone ${addr.zone} schedule unchanged.</small></div>`;
+        vNote.textContent = "Simulates offline or HTTP failure; preserves local bin rotation.";
+      }
+
+      const fullAddr = addr.postal ? `${addr.street}, Laval, QC ${addr.postal}` : addr.street;
+      document.getElementById("heroCard").innerHTML = `
+        <div class="hero-top">
+          <div>
+            <small>${addr.label}</small>
+            <div class="hero-addr">${fullAddr}</div>
+          </div>
+          <span class="zone-pill">Zone ${addr.zone}</span>
+        </div>
+        <div class="hero-divider"></div>
+        <div class="hero-main">
+          <div class="bin-circle" style="background:${binColor(nextInfo.type, theme)}">${nextMeta.icon}</div>
+          <div>
+            <div style="font-size:10px;opacity:0.78;font-weight:700;letter-spacing:0.05em;">NEXT TUESDAY COLLECTION</div>
+            <h3>${nextMeta.french}</h3>
+            <div class="hero-meta">${fmtLong(nextTue)} • <strong>${countdownText(nextTue, now)}</strong></div>
+          </div>
+        </div>
+        <div class="hero-foot">
+          <span>${state.verifier === "verified" ? "Verified with laval.ca" : state.verifier === "mismatch" ? "Verify on laval.ca" : "Offline / Fetch Error"}</span>
+          <span>${nextMeta.sub}</span>
+        </div>
+      `;
+
+      document.getElementById("upcomingCards").innerHTML = `
+        <div class="ios-card">
+          <div class="bin-circle sm" style="background:${binColor(folInfo.type, theme)}">${folMeta.icon}</div>
+          <div class="info">
+            <div class="kicker">Following Tuesday</div>
+            <div class="title">${folMeta.french}</div>
+            <div class="sub">${fmtLong(folTue)}</div>
+          </div>
+          <span class="countdown-chip">${countdownText(folTue, now)}</span>
+        </div>
+        <div class="ios-card">
+          <div class="bin-circle sm" style="background:${binColor("organics", theme)}">${orgMeta.icon}</div>
+          <div class="info">
+            <div class="kicker">Next Thursday • Organics</div>
+            <div class="title">${orgMeta.french}</div>
+            <div class="sub">${fmtLong(nextThu)}</div>
+          </div>
+          <span class="countdown-chip">${countdownText(nextThu, now)}</span>
+        </div>
+        <div class="ios-card">
+          <div class="bin-circle sm" style="background:${binColor("bulky", theme)}">${bulkyMeta.icon}</div>
+          <div class="info">
+            <div class="kicker">2027 • Reservation-Based</div>
+            <div class="title">${bulkyMeta.french}</div>
+            <div class="sub">Book via Mon Dossier on laval.ca</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("widgetSmall").innerHTML = `
+        <div class="row" style="justify-content:space-between;">
+          <span class="widget-label">${addr.label.toUpperCase()} <span style="background:#a855f7;padding:1px 4px;border-radius:4px;font-size:8px;">SIM</span></span>
+          <span class="zone-pill" style="font-size:10px;padding:2px 6px;">Z${addr.zone}</span>
+        </div>
+        <div class="row" style="gap:8px;">
+          <div class="bin-circle sm" style="background:${binColor(nextInfo.type, theme)};width:34px;height:34px;">${nextMeta.icon}</div>
+          <strong style="font-size:15px;">${nextMeta.short}</strong>
+        </div>
+        <div>
+          <div class="widget-countdown">${countdownText(nextTue, now)}</div>
+          <div style="font-size:11px;opacity:0.82;">${fmtShort(nextTue)}</div>
+        </div>
+      `;
+
+      document.getElementById("widgetMedium").innerHTML = `
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-width:0;">
+          <div class="row" style="gap:6px;">
+            <span class="widget-label">${addr.label.toUpperCase()}</span>
+            <span style="background:#a855f7;padding:1px 4px;border-radius:4px;font-size:8px;font-weight:800;">SIM</span>
+            <span class="zone-pill" style="font-size:10px;padding:2px 6px;">Zone ${addr.zone}</span>
+          </div>
+          <div class="row" style="gap:10px;">
+            <div class="bin-circle sm" style="background:${binColor(nextInfo.type, theme)};width:42px;height:42px;">${nextMeta.icon}</div>
+            <div>
+              <strong style="display:block;font-size:16px;">${nextMeta.short}</strong>
+              <span class="widget-countdown">${countdownText(nextTue, now)}</span>
+            </div>
+          </div>
+          <div style="font-size:11px;opacity:0.78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${addr.street}</div>
+        </div>
+        <div class="widget-divider"></div>
+        <div style="width:118px;display:flex;flex-direction:column;justify-content:center;gap:12px;">
+          <div>
+            <div class="widget-label" style="font-size:9px;">NEXT TUESDAY</div>
+            <strong style="font-size:13px;">${folMeta.short}</strong>
+            <div style="font-size:11px;opacity:0.82;">${fmtShort(folTue)}</div>
+          </div>
+          <div>
+            <div class="widget-label" style="font-size:9px;">THURSDAY ORGANICS</div>
+            <strong style="font-size:13px;">Compost</strong>
+            <div style="font-size:11px;opacity:0.82;">${fmtShort(nextThu)}</div>
+          </div>
+        </div>
+      `;
+
+      const tbody = document.getElementById("scheduleTableBody");
+      tbody.innerHTML = "";
+      for (let w = 0; w < 6; w++) {
+        const t = addDays(nextTue, w * 7);
+        const info = tuesdayBinType(t, addr.zone);
+        const m = BIN_META[info.type];
+        const tr1 = document.createElement("tr");
+        tr1.innerHTML = `<td>${fmtShort(t)}</td><td><span class="badge-dot" style="background:${binColor(info.type, theme)}"></span>${m.french}</td><td>${countdownText(t, now)}</td><td>${info.rule}</td>`;
+        tbody.appendChild(tr1);
+
+        const th = addDays(nextThu, w * 7);
+        const tr2 = document.createElement("tr");
+        tr2.innerHTML = `<td>${fmtShort(th)}</td><td><span class="badge-dot" style="background:${binColor("organics", theme)}"></span>${orgMeta.french}</td><td>${countdownText(th, now)}</td><td>Weekly Thursday</td>`;
+        tbody.appendChild(tr2);
+      }
+    }
+
+    // Icon fallback SVG if local PNG is unavailable
+    const iconImg = document.getElementById("appIconImg");
+    iconImg.onerror = () => {
+      document.getElementById("iconHost").innerHTML = `
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="#1d6fb0"/><stop offset="100%" stop-color="#2fa4c7"/>
+            </linearGradient>
+          </defs>
+          <rect width="120" height="120" fill="url(#bg)"/>
+          <circle cx="58" cy="62" r="40" fill="#175d9e"/>
+          <path d="M70 23 A40 40 0 0 1 50 101 Z" fill="#1f252d"/>
+          <circle cx="92" cy="28" r="20" fill="#f59e1f"/>
+          <text x="92" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#141e2b" font-family="-apple-system,sans-serif">13</text>
+        </svg>`;
+      document.getElementById("iconSourceLabel").textContent = "Using inline SVG fallback (Tuesday Split + 13)";
+    };
+
+    // Event wiring
+    document.getElementById("datePicker").addEventListener("change", (e) => {
+      if (e.target.value) { state.dateStr = e.target.value; render(); }
+    });
+    document.getElementById("todayBtn").onclick = () => {
+      state.dateStr = toYMD(new Date()); render();
+    };
+    document.querySelectorAll("[data-jump-date]").forEach(btn => {
+      btn.onclick = () => { state.dateStr = btn.dataset.jumpDate; render(); };
+    });
+    document.querySelectorAll("[data-jump-delta]").forEach(btn => {
+      btn.onclick = () => {
+        const next = addDays(parseLocalDate(state.dateStr), Number(btn.dataset.jumpDelta));
+        state.dateStr = toYMD(next);
+        render();
+      };
+    });
+    document.querySelectorAll("#appearanceSeg button").forEach(btn => {
+      btn.onclick = () => { state.appearance = btn.dataset.appearance; render(); };
+    });
+    document.querySelectorAll("#verifierSeg button").forEach(btn => {
+      btn.onclick = () => { state.verifier = btn.dataset.verifier; render(); };
+    });
+    document.getElementById("resolveBtn").onclick = () => {
+      const res = resolveZone(document.getElementById("newStreet").value, document.getElementById("newPostal").value);
+      document.getElementById("newZone").value = res.zone;
+      document.getElementById("resolverHint").textContent = res.note;
+    };
+    document.getElementById("addAddrBtn").onclick = () => {
+      const street = document.getElementById("newStreet").value.trim() || "100 Avenue de Laval";
+      const label = document.getElementById("newLabel").value.trim() || "Sample";
+      const postal = document.getElementById("newPostal").value.trim().toUpperCase();
+      const zone = Math.min(99, Math.max(1, Number(document.getElementById("newZone").value) || 13));
+      const id = "addr-" + Date.now();
+      state.addresses.push({ id, label, street, postal, zone });
+      state.activeAddressId = id;
+      document.getElementById("newLabel").value = "";
+      document.getElementById("newStreet").value = "";
+      document.getElementById("newPostal").value = "";
+      showToast(`Added ${label} (Zone ${zone})`);
+      render();
+    };
+    function copyCurrentAddress() {
+      const a = getActiveAddress();
+      const txt = a.postal ? `${a.street}, Laval, QC ${a.postal}` : a.street;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      showToast("Copied: " + txt);
+    }
+    document.getElementById("copyAddrBtn").onclick = copyCurrentAddress;
+    document.getElementById("phoneCopyBtn").onclick = copyCurrentAddress;
+    document.getElementById("resetAllBtn").onclick = () => {
+      state.dateStr = "2026-12-21";
+      state.appearance = "system";
+      state.themeId = "lavalSlate";
+      state.verifier = "verified";
+      state.addresses = [
+        { id: "home", label: "Home", street: "1234 Boulevard du Souvenir", postal: "H7V 1X2", zone: 13 },
+        { id: "duplex", label: "Duplex", street: "550 Boulevard Samson", postal: "H7W 2J4", zone: 13 }
+      ];
+      state.activeAddressId = "home";
+      showToast("Reset simulator to Zone 13 defaults");
+      render();
+    };
+
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        if (state.appearance === "system") applyThemeAndAppearance();
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>

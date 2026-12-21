@@ -1,0 +1,161 @@
+name: Build & Deploy LavalBins IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned LavalBins.app and LavalBinsWidgetExtension.appex
+        run: |
+          xcodebuild \
+            -project LavalBins.xcodeproj \
+            -scheme LavalBins \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Ad-hoc sign extension & app, package IPA
+        run: |
+          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/LavalBins.app"
+          EXT_PATH="${APP_PATH}/PlugIns/LavalBinsWidgetExtension.appex"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: LavalBins.app not found at $APP_PATH"
+            exit 1
+          fi
+
+          if [ -d "$EXT_PATH" ]; then
+            codesign --force --sign - \
+              --entitlements LavalBinsWidget/LavalBinsWidgetExtension.entitlements \
+              "$EXT_PATH"
+          else
+            echo "WARNING: LavalBinsWidgetExtension.appex not found at $EXT_PATH"
+          fi
+
+          codesign --force --sign - \
+            --entitlements LavalBins/LavalBins.entitlements \
+            "$APP_PATH"
+
+          rm -rf build/Payload LavalBins.ipa
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -qry ../LavalBins.ipa Payload)
+
+          SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "${APP_PATH}/Info.plist" 2>/dev/null || echo "1.0.0")
+          BUILD_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "${APP_PATH}/Info.plist" 2>/dev/null || echo "1")
+          echo "SHORT_VER=${SHORT_VER}" >> "$GITHUB_ENV"
+          echo "BUILD_VER=${BUILD_VER}" >> "$GITHUB_ENV"
+          ls -lh LavalBins.ipa
+
+      - name: Upload LavalBins-ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LavalBins-ipa
+          path: LavalBins.ipa
+          retention-days: 30
+
+      - name: Stage FlareStore VPS payload
+        env:
+          REPO_SECRET_PATH: ${{ secrets.REPO_SECRET_PATH }}
+        run: |
+          CLEAN_SECRET_PATH="${REPO_SECRET_PATH#/opt/flarestore-repo/}"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH#/}"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH%/}"
+
+          if [ -z "$CLEAN_SECRET_PATH" ]; then
+            echo "ERROR: REPO_SECRET_PATH secret is empty or invalid"
+            exit 1
+          fi
+
+          rm -rf vps-deploy
+          mkdir -p vps-deploy/ipas
+
+          IPA_NAME="LavalBins-${SHORT_VER}.ipa"
+          cp LavalBins.ipa "vps-deploy/ipas/${IPA_NAME}"
+          IPA_SIZE=$(wc -c < "vps-deploy/ipas/${IPA_NAME}" | tr -d ' ')
+
+          BASE="https://repo.bigdaddycool74.duckdns.org/${CLEAN_SECRET_PATH}"
+          ICON_SRC="LavalBins/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+          ICON_LINE=""
+
+          if [ -f "$ICON_SRC" ]; then
+            W=$(sips -g pixelWidth "$ICON_SRC" 2>/dev/null | awk '/pixelWidth/{print $2}')
+            H=$(sips -g pixelHeight "$ICON_SRC" 2>/dev/null | awk '/pixelHeight/{print $2}')
+            if [ "$W" = "1024" ] && [ "$H" = "1024" ]; then
+              cp "$ICON_SRC" vps-deploy/icon.png
+              ICON_LINE="\"iconURL\": \"${BASE}/icon.png\","
+              echo "Packaged 1024x1024 icon.png"
+            else
+              echo "Skipping icon.png (AppIcon.png is ${W}x${H}, expected 1024x1024)"
+            fi
+          fi
+
+          TODAY=$(date -u +"%Y-%m-%d")
+          cat > vps-deploy/repo.json <<EOF
+          {
+            "name": "LavalBins",
+            "identifier": "com.bigdaddycool74.LavalBins.repo",
+            "subtitle": "Laval, QC Waste & Recycling Schedule",
+            "description": "Offline-first Zone 13 bin rotation tracker and WidgetKit extension for Laval, QC.",
+            ${ICON_LINE}
+            "apps": [
+              {
+                "name": "LavalBins",
+                "bundleIdentifier": "com.bigdaddycool74.LavalBins",
+                "developerName": "bigdaddycool74",
+                "subtitle": "Laval, QC Zone 13 Bin Rotation",
+                "localizedDescription": "Track Tuesday Déchets / Récupération rotation, Thursday Organics, and 2027 Encombrants status with a home screen widget.",
+                ${ICON_LINE}
+                "tintColor": "257DC7",
+                "versions": [
+                  {
+                    "version": "${SHORT_VER}",
+                    "date": "${TODAY}",
+                    "localizedDescription": "Initial release with Zone 13 2027 anchor schedule, 4 themes, hybrid laval.ca verification, Monday reminders, and WidgetKit extension.",
+                    "downloadURL": "${BASE}/ipas/${IPA_NAME}",
+                    "size": ${IPA_SIZE},
+                    "minOSVersion": "17.0"
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+
+          echo "CLEAN_SECRET_PATH=${CLEAN_SECRET_PATH}" >> "$GITHUB_ENV"
+          ls -laR vps-deploy
+          cat vps-deploy/repo.json
+
+      - name: Deploy to FlareStore VPS
+        if: env.CLEAN_SECRET_PATH != ''
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
+          source: "vps-deploy/*"
+          target: "/opt/flarestore-repo/${{ env.CLEAN_SECRET_PATH }}"
+          strip_components: 1

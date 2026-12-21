@@ -1,0 +1,9 @@
+# Xcode generated project
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+vps-deploy/
+.DS_Store
