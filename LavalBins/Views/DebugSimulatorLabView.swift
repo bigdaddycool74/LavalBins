@@ -352,9 +352,9 @@ struct DebugSimulatorLabView: View {
                             .foregroundStyle(theme.badgeColor)
                     }
                 }
-                Text(address.streetAddress)
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.75))
+                Text(appState.scheduleEngine.formattedDate(nextTue.date, style: .short))
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.82))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

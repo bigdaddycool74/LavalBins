@@ -192,9 +192,9 @@ struct LavalBinsWidgetEntryView: View {
                     }
                 }
 
-                Text(entry.address.streetAddress)
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.78))
+                Text(formattedShortDate(entry.nextTuesday.date))
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.82))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
