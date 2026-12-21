@@ -37,21 +37,24 @@ final class ScheduleVerifier {
 
     func verify(address: SavedAddress, now: Date = Date()) async -> VerificationStatus {
         guard var components = URLComponents(url: AppConstants.lavalAddressSearchURL, resolvingAgainstBaseURL: false) else {
-            return .unreachable(
+            return .failed(
                 checkedAt: now,
-                reason: "Could not build the laval.ca verification URL. Keeping local Zone \(address.zone) schedule."
+                reason: "Could not build the laval.ca verification URL. Local Zone \(address.zone) schedule unchanged."
             )
         }
 
-        let query = address.postalCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? address.streetAddress
-            : address.postalCode
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
+        let normalizedQuery = address.lavalLookupQuery
+        let query = normalizedQuery.isEmpty
+            ? address.postalCode.trimmingCharacters(in: .whitespacesAndNewlines)
+            : normalizedQuery
+        if !query.isEmpty {
+            components.queryItems = [URLQueryItem(name: "q", value: query)]
+        }
 
         guard let requestURL = components.url else {
-            return .unreachable(
+            return .failed(
                 checkedAt: now,
-                reason: "Invalid address query. Keeping local Zone \(address.zone) schedule."
+                reason: "Invalid address query. Local Zone \(address.zone) schedule unchanged."
             )
         }
 
@@ -59,16 +62,16 @@ final class ScheduleVerifier {
             let (data, response) = try await session.data(from: requestURL)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-                return .unreachable(
+                return .failed(
                     checkedAt: now,
-                    reason: "laval.ca returned HTTP \(statusCode). Local Zone \(address.zone) schedule unchanged."
+                    reason: "HTTP \(statusCode) from laval.ca. Local Zone \(address.zone) schedule unchanged."
                 )
             }
 
             guard let html = String(data: data, encoding: .utf8), !html.isEmpty else {
-                return .unreachable(
+                return .failed(
                     checkedAt: now,
-                    reason: "Received an empty response from laval.ca. Please verify manually."
+                    reason: "Empty response from laval.ca. Local Zone \(address.zone) schedule unchanged."
                 )
             }
 
@@ -77,19 +80,19 @@ final class ScheduleVerifier {
             let mentionsCollectes = lowered.contains("déchets") || lowered.contains("dechets") || lowered.contains("récupération") || lowered.contains("recuperation")
 
             if mentionsZone && mentionsCollectes {
-                return .verified(now)
+                return .confirmed(now)
             }
 
-            // laval.ca often renders address lookup results dynamically via JavaScript;
-            // treat missing zone/collection markers as a partial check and warn instead of overwriting.
-            return .mismatch(
+            // laval.ca renders address lookup results dynamically via JavaScript;
+            // report an honest neutral info state instead of a false error.
+            return .unverifiedDynamic(
                 checkedAt: now,
-                summary: "Could not confirm Zone \(address.zone) automatically from laval.ca (dynamic lookup page). Tap to verify manually — local schedule kept."
+                summary: "Local Zone \(address.zone) schedule active • Dynamic lookup. Open in-app verification to confirm your address on laval.ca."
             )
         } catch {
-            return .unreachable(
+            return .failed(
                 checkedAt: now,
-                reason: "Unable to reach laval.ca right now (\(error.localizedDescription)). Keeping local Zone \(address.zone) schedule."
+                reason: "\(error.localizedDescription) Local Zone \(address.zone) schedule unchanged."
             )
         }
     }

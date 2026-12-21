@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var editingAddress: SavedAddress?
     @State private var showingNewAddressSheet = false
     @State private var showingResetConfirmation = false
+    @State private var showingVerifySheet = false
 
     private var reminderTimeBinding: Binding<Date> {
         Binding(
@@ -162,18 +163,40 @@ struct SettingsView: View {
             }
 
             Section("Verification") {
+                let active = appState.activeAddress
                 HStack {
-                    Text("Status")
+                    Text("Schedule Source")
                     Spacer()
-                    Text(appState.activeAddress.verificationStatus.label)
-                        .foregroundStyle(appState.activeAddress.verificationStatus.needsWarningBanner ? .orange : .secondary)
-                        .font(.subheadline)
+                    Text(active.verificationStatus.sourceBadgeText(for: active.zone))
+                        .foregroundStyle(active.verificationStatus.isConfirmed ? .green : .secondary)
+                        .font(.subheadline.weight(.semibold))
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Status")
+                        Spacer()
+                        Text(active.verificationStatus.label(for: active.zone))
+                            .foregroundStyle(
+                                active.verificationStatus.needsWarningBanner
+                                    ? .orange
+                                    : (active.verificationStatus.isConfirmed ? .green : .secondary)
+                            )
+                            .font(.subheadline)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    if let detail = active.verificationStatus.detailMessage,
+                       active.verificationStatus.showsBanner {
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 HStack {
                     Text("Last Check")
                     Spacer()
-                    if let last = appState.activeAddress.lastVerifiedAt {
+                    if let last = active.lastVerifiedAt {
                         Text(last.formatted(date: .abbreviated, time: .shortened))
                             .foregroundStyle(.secondary)
                             .font(.subheadline)
@@ -202,9 +225,9 @@ struct SettingsView: View {
                 .disabled(appState.isVerifying)
 
                 Button {
-                    openURL(AppConstants.lavalAddressSearchURL)
+                    showingVerifySheet = true
                 } label: {
-                    Label("Open laval.ca/recherche-par-adresse", systemImage: "safari")
+                    Label("Verify on laval.ca (In-App)", systemImage: "safari")
                 }
             }
 
@@ -244,6 +267,9 @@ struct SettingsView: View {
                     appState.saveAddress(newAddress, makeActive: makeActive)
                 }
             }
+        }
+        .sheet(isPresented: $showingVerifySheet) {
+            VerifySheet(address: appState.activeAddress)
         }
         .sheet(item: $editingAddress) { existing in
             NavigationStack {

@@ -51,17 +51,17 @@ final class AppState: ObservableObject {
             switch simulation.verifierOverride {
             case .none:
                 break
-            case .verified:
-                address.verificationStatus = .verified(effectiveDate)
-            case .mismatch:
-                address.verificationStatus = .mismatch(
+            case .confirmed:
+                address.verificationStatus = .confirmed(effectiveDate)
+            case .unverifiedDynamic:
+                address.verificationStatus = .unverifiedDynamic(
                     checkedAt: effectiveDate,
-                    summary: "Simulated mismatch: remote schedule differs from Zone \(address.zone). Local bin logic preserved — verify on laval.ca."
+                    summary: "Simulated dynamic lookup: Local Zone \(address.zone) schedule active • Dynamic lookup. Open in-app verification to confirm."
                 )
             case .error:
-                address.verificationStatus = .unreachable(
+                address.verificationStatus = .failed(
                     checkedAt: effectiveDate,
-                    reason: "Simulated Offline / Fetch Error: could not reach laval.ca. Local Zone \(address.zone) schedule preserved."
+                    reason: "Simulated HTTP 503 error from laval.ca. Local Zone \(address.zone) schedule preserved."
                 )
             }
         }
@@ -161,6 +161,28 @@ final class AppState: ObservableObject {
         Task {
             await notificationManager.rescheduleMondayReminders(for: activeAddress, settings: settings)
         }
+    }
+
+    func confirmActiveAddress(zone: Int? = nil, at date: Date = Date()) {
+        let targetID = activeAddress.id
+        let confirmedZone: Int
+        if let idx = snapshot.addresses.firstIndex(where: { $0.id == targetID }) {
+            if let zone {
+                snapshot.addresses[idx].zone = ZoneResolver.clampZone(zone)
+            }
+            snapshot.addresses[idx].lastVerifiedAt = date
+            snapshot.addresses[idx].verificationStatus = .confirmed(date)
+            confirmedZone = snapshot.addresses[idx].zone
+            persistAndReloadWidgets()
+        } else {
+            confirmedZone = zone ?? activeAddress.zone
+        }
+
+        if simulation.verifierOverride != .none {
+            simulation.verifierOverride = .none
+        }
+
+        statusToast = "Confirmed for Zone \(confirmedZone)."
     }
 
     func verifyActiveAddressNow() async {

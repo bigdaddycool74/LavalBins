@@ -114,9 +114,14 @@ struct DebugSimulatorLabView: View {
                 HStack {
                     Text("Effective Banner")
                     Spacer()
-                    Text(address.verificationStatus.label)
+                    Text(address.verificationStatus.label(for: address.zone))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(address.verificationStatus.needsWarningBanner ? .orange : .green)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(
+                            address.verificationStatus.needsWarningBanner
+                                ? .orange
+                                : (address.verificationStatus.showsInfoBanner ? .blue : .green)
+                        )
                 }
             }
 

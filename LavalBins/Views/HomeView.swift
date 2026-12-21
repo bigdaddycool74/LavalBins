@@ -4,6 +4,7 @@ import UIKit
 struct HomeView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.openURL) private var openURL
+    @State private var showingVerifySheet = false
 
     var body: some View {
         let theme = appState.activeTheme
@@ -25,9 +26,9 @@ struct HomeView: View {
                     )
                 }
 
-                if address.verificationStatus.needsWarningBanner {
-                    VerificationBannerView(status: address.verificationStatus) {
-                        openURL(AppConstants.lavalAddressSearchURL)
+                if address.verificationStatus.showsBanner {
+                    VerificationBannerView(status: address.verificationStatus, zone: address.zone) {
+                        showingVerifySheet = true
                     }
                 }
 
@@ -55,6 +56,9 @@ struct HomeView: View {
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("LavalBins")
+        .sheet(isPresented: $showingVerifySheet) {
+            VerifySheet(address: appState.effectiveAddress)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -76,20 +80,23 @@ struct HomeView: View {
     @ViewBuilder
     private func heroCard(address: SavedAddress, nextTuesday: PickupEvent, theme: AppTheme) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 8) {
                     Text(address.label.uppercased())
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.white.opacity(0.8))
-                    Text(address.displayAddress)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
+
+                    Spacer(minLength: 8)
+
+                    ZoneBadgeView(zone: address.zone, theme: theme)
                 }
 
-                Spacer()
-
-                ZoneBadgeView(zone: address.zone, theme: theme)
+                Text(address.displayAddress)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Divider()
@@ -119,13 +126,19 @@ struct HomeView: View {
             }
 
             HStack {
-                Label(address.verificationStatus.label, systemImage: address.verificationStatus.needsWarningBanner ? "exclamationmark.circle" : "checkmark.shield")
+                let statusIcon = address.verificationStatus.needsWarningBanner
+                    ? "exclamationmark.circle"
+                    : (address.verificationStatus.showsInfoBanner ? "info.circle" : "checkmark.shield")
+                Label(address.verificationStatus.label(for: address.zone), systemImage: statusIcon)
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.82))
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 8)
                 Text(nextTuesday.binType.englishSubtitle)
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.white.opacity(0.82))
+                    .lineLimit(1)
             }
         }
         .padding(18)
@@ -209,8 +222,8 @@ struct HomeView: View {
 
             HStack(spacing: 12) {
                 Button {
-                    UIPasteboard.general.string = address.displayAddress
-                    appState.statusToast = "Copied address to clipboard."
+                    UIPasteboard.general.string = address.lavalLookupQuery
+                    appState.statusToast = "Copied lookup address to clipboard."
                 } label: {
                     Label("Copy Address", systemImage: "doc.on.doc")
                         .font(.subheadline.weight(.semibold))
@@ -220,9 +233,9 @@ struct HomeView: View {
                 }
 
                 Button {
-                    openURL(AppConstants.lavalAddressSearchURL)
+                    showingVerifySheet = true
                 } label: {
-                    Label("Open laval.ca", systemImage: "safari")
+                    Label("Verify on laval.ca", systemImage: "checkmark.shield")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
