@@ -47,6 +47,19 @@ enum BinType: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    var shortBinLabel: String {
+        switch self {
+        case .trash:
+            return "Black / Charcoal Bin"
+        case .recycling:
+            return "Blue Bin"
+        case .organics:
+            return "Brown Bin"
+        case .bulky:
+            return "Reservation"
+        }
+    }
+
     var sfSymbolName: String {
         switch self {
         case .trash:
@@ -186,6 +199,17 @@ enum VerificationStatus: Codable, Equatable {
             return "Local Zone \(zone) schedule active • Dynamic lookup"
         default:
             return label
+        }
+    }
+
+    func compactLabel(for zone: Int) -> String {
+        switch self {
+        case .neverChecked, .unverifiedDynamic:
+            return "Local Zone \(zone)"
+        case .confirmed:
+            return "Confirmed"
+        case .failed:
+            return "Verification Failed"
         }
     }
 

@@ -134,20 +134,22 @@ struct HomeView: View {
                 }
             }
 
-            HStack {
+            HStack(spacing: 8) {
                 let statusIcon = address.verificationStatus.needsWarningBanner
                     ? "exclamationmark.circle"
                     : (address.verificationStatus.showsInfoBanner ? "info.circle" : "checkmark.shield")
-                Label(address.verificationStatus.label(for: address.zone), systemImage: statusIcon)
+                Label(address.verificationStatus.compactLabel(for: address.zone), systemImage: statusIcon)
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.82))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Spacer(minLength: 8)
-                Text(nextTuesday.binType.englishSubtitle)
+                Text(nextTuesday.binType.shortBinLabel)
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.white.opacity(0.82))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .layoutPriority(1)
             }
         }
         .padding(18)
