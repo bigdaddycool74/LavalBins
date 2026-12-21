@@ -80,14 +80,16 @@ jobs:
         env:
           REPO_SECRET_PATH: ${{ secrets.REPO_SECRET_PATH }}
         run: |
-          CLEAN_SECRET_PATH="${REPO_SECRET_PATH#/opt/flarestore-repo/}"
-          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH#/}"
-          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH%/}"
+          CLEAN_SECRET_PATH="$REPO_SECRET_PATH"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH//\/opt\/flarestore-repo\//}"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH//opt\/flarestore-repo\//}"
+          CLEAN_SECRET_PATH="$(printf '%s' "$CLEAN_SECRET_PATH" | sed -e 's#^/*##' -e 's#/*$##')"
 
           if [ -z "$CLEAN_SECRET_PATH" ]; then
             echo "ERROR: REPO_SECRET_PATH secret is empty or invalid"
             exit 1
           fi
+          echo "::add-mask::$CLEAN_SECRET_PATH"
 
           rm -rf vps-deploy
           mkdir -p vps-deploy/ipas
@@ -170,22 +172,25 @@ jobs:
 
       - name: Normalize REPO_SECRET_PATH
         run: |
-          CLEAN_SECRET_PATH="${REPO_SECRET_PATH#/opt/flarestore-repo/}"
-          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH#/}"
-          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH%/}"
+          CLEAN_SECRET_PATH="$REPO_SECRET_PATH"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH//\/opt\/flarestore-repo\//}"
+          CLEAN_SECRET_PATH="${CLEAN_SECRET_PATH//opt\/flarestore-repo\//}"
+          CLEAN_SECRET_PATH="$(printf '%s' "$CLEAN_SECRET_PATH" | sed -e 's#^/*##' -e 's#/*$##')"
           if [ -z "$CLEAN_SECRET_PATH" ]; then
             echo "ERROR: REPO_SECRET_PATH secret is empty or invalid"
             exit 1
           fi
+          echo "::add-mask::$CLEAN_SECRET_PATH"
           echo "CLEAN_SECRET_PATH=${CLEAN_SECRET_PATH}" >> "$GITHUB_ENV"
 
       - name: Deploy to FlareStore VPS
         uses: appleboy/scp-action@v1
         with:
-          host: ${{ secrets.VPS_HOST }}
+          host: ${{ secrets.VPS_HOST || secrets.VPS_HOS }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
           source: "vps-deploy/*"
           target: "/opt/flarestore-repo/${{ env.CLEAN_SECRET_PATH }}"
           strip_components: 1
+          overwrite: true
